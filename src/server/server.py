@@ -1,13 +1,14 @@
 import asyncio
+import sys
 from mcp.server.models import InitializationOptions
 import mcp.types as types
 from mcp.server import NotificationOptions, Server
 from mcp.server.stdio import stdio_server
 
-# Define the server instance
+# 1. Initialize the Server with an English name
 server = Server("home-inventory-poc")
 
-# Mock DB
+# 2. Mock Database with all English keys and values
 MOCK_DB = {
     "milk": {"qty": 1, "expiry": "2026-02-20"},
     "egg": {"qty": 12, "expiry": "2026-03-01"}
@@ -15,15 +16,18 @@ MOCK_DB = {
 
 @server.list_tools()
 async def handle_list_tools() -> list[types.Tool]:
-    """List tools metadata to Agent"""
+    """Declare available tools to the Agent"""
     return [
         types.Tool(
             name="get_inventory_status",
-            description="Check home inventories. This tool will list all in-stock groceries, drinks, etc",
+            description="Check the remaining quantity and expiry date of a specific household item",
             inputSchema={
                 "type": "object",
                 "properties": {
-                    "item_name": {"type": "string", "description": "Inventories' names，e.,g. milk, egg"}
+                    "item_name": {
+                        "type": "string", 
+                        "description": "The name of the item, e.g., milk, egg"
+                    }
                 },
                 "required": ["item_name"],
             },
@@ -34,19 +38,23 @@ async def handle_list_tools() -> list[types.Tool]:
 async def handle_call_tool(
     name: str, arguments: dict | None
 ) -> list[types.TextContent]:
-    """Invocation processor"""
+    """Process the tool execution logic"""
     if name == "get_inventory_status":
         item = arguments.get("item_name", "").lower()
         data = MOCK_DB.get(item)
+        
         if data:
-            result = f"Currently in-stock inventories: {data['qty']} of {item}，will be expired on {data['expiry']}."
+            result = f"Inventory: {data['qty']} unit(s) of {item}, expires on {data['expiry']}."
         else:
-            result = f"Sry, there is no {item}."
+            result = f"Sorry, {item} was not found in the inventory."
         
         return [types.TextContent(type="text", text=result)]
+    
     raise ValueError(f"Tool not found: {name}")
 
 async def main():
+    # Note: Use stdio_server for communication. 
+    # Ensure no 'print' statements are used outside this context.
     async with stdio_server() as (read_stream, write_stream):
         await server.run(
             read_stream,
@@ -62,4 +70,8 @@ async def main():
         )
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    # Ensure stdout is flushed and encoding is handled if necessary
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass
