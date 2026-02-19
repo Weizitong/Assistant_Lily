@@ -13,7 +13,7 @@ SERVER_SCRIPT = PROJECT_ROOT / "src" / "server" / "server.py"
 SRC_PATH = PROJECT_ROOT / "src"
 
 # 1. Configuration
-API_KEY = "AIzaSyA948GWoCHiX6-ngTLFL3VDFagmYzj_AKM"
+API_KEY = "ENTER_YOUR_KEY"
 genai.configure(api_key=API_KEY)
 
 async def ainput(prompt: str) -> str:
