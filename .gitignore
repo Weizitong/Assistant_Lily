@@ -11,3 +11,6 @@ wheels/
 
 # uv related files
 uv.lock
+
+# Ignore local .env files
+*.env
