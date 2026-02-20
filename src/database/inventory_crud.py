@@ -1,0 +1,1 @@
+# TODO: This file will primary handle home inventory CRUD operations.
