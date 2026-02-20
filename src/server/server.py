@@ -1,5 +1,4 @@
 import asyncio
-import sys
 from mcp.server.models import InitializationOptions
 import mcp.types as types
 from mcp.server import NotificationOptions, Server

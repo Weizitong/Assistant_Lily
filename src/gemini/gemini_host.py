@@ -1,16 +1,17 @@
 import asyncio
 import os
-import sys
 from pathlib import Path
 import google.generativeai as genai
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-# 0. Path configuration
+# 0. Const configuration
 PROJECT_ROOT = Path(__file__).parent.parent.parent.absolute()
 PYTHON_EXECUTABLE = PROJECT_ROOT / ".venv" / "bin" / "python"
 SERVER_SCRIPT = PROJECT_ROOT / "src" / "server" / "server.py"
 SRC_PATH = PROJECT_ROOT / "src"
+
+GEMINI_MODEL = 'gemini-2.5-flash'  # Choose your desired Gemini model here
 
 # 1. Configuration
 API_KEY = "ENTER_YOUR_KEY"
@@ -42,7 +43,7 @@ async def run_gemini_mcp():
 
             # 3. Model Setup
             model = genai.GenerativeModel(
-                model_name='gemini-2.5-flash',
+                model_name=GEMINI_MODEL,
                 tools=gemini_tools
             )
             

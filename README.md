@@ -1,6 +1,6 @@
 # 🏠 Home-MCP-Inventory-Agent
 
-An intelligent home inventory assistant powered by **Google Gemini 1.5** and the **Model Context Protocol (MCP)**. This project enables a Large Language Model to interact directly with your local system to manage and query home inventory data.
+An intelligent home inventory assistant powered by **Google Gemini 2.5 Flash** and the **Model Context Protocol (MCP)**. This project enables a Large Language Model to interact directly with your local system to manage and query home inventory data.
 
 ## 🚀 Overview
 
