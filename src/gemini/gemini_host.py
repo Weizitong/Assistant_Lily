@@ -94,10 +94,14 @@ async def run_gemini_mcp():
                 except Exception as e:
                     print(f"\n[Error] {e}")
 
-if __name__ == "__main__":
+def main():
+    """Explicit entry point for project.scripts"""
     try:
         asyncio.run(run_gemini_mcp())
     except KeyboardInterrupt:
         print("\n[System] Shutting down safely.")
     except Exception as e:
         print(f"\n[Fatal Error] {e}")
+
+if __name__ == "__main__":
+    main()
