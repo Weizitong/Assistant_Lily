@@ -1,14 +1,16 @@
 # 🏠 Home-MCP-Inventory-Agent
 
-An intelligent home inventory assistant powered by **Google Gemini 2.5 Flash** and the **Model Context Protocol (MCP)**. This project enables a Large Language Model to interact directly with your local system to manage and query home inventory data.
+An intelligent home inventory assistant powered by **Google Gemini** and the **Model Context Protocol (MCP)**.  
+Now featuring **Semantic Search** capabilities using **PostgreSQL** and **pgvector** for seamless cross-lingual item mapping.
 
 ## 🚀 Overview
 
-This repository bridges the gap between Cloud AI (Gemini) and Local Data (WSL/MacOS). It uses a custom MCP server to expose local tools (like inventory checks) to the Gemini model, allowing for natural language interactions with real-time local state.
+This repository bridges the gap between Cloud AI (Gemini) and Local Data (WSL/MacOS). By implementing a **Semantic Mapping Layer**, the agent understands that "牛奶" and "Milk" refer to the same entity, ensuring your inventory stays consistent regardless of the language used.
 
 ### Key Features
 - **MCP Integration**: Fully compliant with the Model Context Protocol.
-- **Cross-Platform**: Optimized for both **Windows (WSL2)** and **macOS**.
+- **Semantic Inventory**: Powered by **pgvector** and **Gemini Text Embeddings (text-embedding-004)**.
+- **Hybrid Storage**: PostgreSQL for structured metadata and Vector Space for semantic lookups.
 - **Robust Tool Calling**: Manual loop-handling for stable function calling, bypassing common SDK TaskGroup errors.
 - **Modern Python**: Managed by `uv` for lightning-fast, reproducible environments.
 
@@ -18,60 +20,125 @@ This repository bridges the gap between Cloud AI (Gemini) and Local Data (WSL/Ma
 
 ```text
 home-mcp-server/
-├── .venv/               # Virtual environment (auto-generated)
 ├── src/
 │   ├── server/
-│   │   └── server.py    # The MCP Server (Local Tools logic)
+│   │   ├── server.py        # MCP Server (Tool Logic & SQL/Vector Queries)
+│   │   └── schema.sql       # Database definitions & Vector indices
 │   └── gemini/
-│       └── gemini_host.py # The Orchestrator (Gemini API Client)
-├── pyproject.toml       # Dependencies & Project Metadata
+│       └── gemini_host.py   # The Orchestrator (Gemini API Client)
+├── pyproject.toml           # Dependencies (google-genai, psycopg2-binary, numpy)
 └── README.md
-⚙️ Setup & Installation
-1. Prerequisites
-Python 3.11+
 
-uv: The fastest Python package manager. Install it here.
+```
 
-Google Gemini API Key: Get it from Google AI Studio.
+---
 
-2. Clone and Initialize
-Bash
-# Clone the repository
-git clone <your-repo-url>
+## ⚙️ Setup & Installation
+
+### 1. Prerequisites
+
+* **Python 3.11+**
+* **uv**: The fastest Python package manager. [Install it here](https://github.com/astral-sh/uv).
+* **Docker**: For running the PostgreSQL + pgvector stack.
+* **Google Gemini API Key**: Get it from [Google AI Studio](https://aistudio.google.com/).
+
+### 2. Database Infrastructure (Docker)
+
+We use the official `pgvector` image to avoid manual compilation issues.
+
+```bash
+# Start the PostgreSQL 17 container with pgvector support
+docker run -d \
+  --name LilyDB_server \
+  -e POSTGRES_PASSWORD='your_password' \
+  -e POSTGRES_DB=LilyDB \
+  -p 5432:5432 \
+  pgvector/pgvector:pg17
+
+```
+
+### 3. Initialize Schema
+
+Connect to your database
+
+``` shell
+docker exec -it LilyDB_server psql -U postgres
+
+\c LilyDB
+```
+
+Run the following to create the necessary database and enable vector support:
+
+```sql
+CREATE TABLE IF NOT EXISTS inventory (
+    id SERIAL PRIMARY KEY,
+    item_name VARCHAR(100) NOT NULL UNIQUE,
+    category VARCHAR(50),
+    quantity DECIMAL(10, 2) DEFAULT 0,
+    unit VARCHAR(20),
+    min_threshold DECIMAL(10, 2) DEFAULT 1,
+    expiry_date DATE,
+    storage_location VARCHAR(50),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    embedding VECTOR(768) 
+);
+
+CREATE EXTENSION IF NOT EXISTS vector;
+-- Then execute the contents of src/server/schema.sql
+
+CREATE INDEX ON inventory USING hnsw (embedding vector_cosine_ops);
+```
+
+### 4. Application Setup
+
+```bash
+# Clone and sync dependencies
+git clone https://github.com/Weizitong/Assistant_Lily.git
 cd home-mcp-server
-
-# Synchronize dependencies (creates .venv automatically)
 uv sync
-3. Environment Variables
-Set your API key in your terminal session:
 
-Bash
-# For macOS or WSL/Linux
+# Set Environment Variables
 export GOOGLE_API_KEY='your_actual_api_key_here'
-🏃 Usage
-Run the Gemini Host script. It will automatically spin up the local MCP server and establish a secure link.
 
-Bash
-uv run python src/gemini/gemini_host.py
-Example Commands:
-"Check the status of milk."
+```
 
-"When does the milk expire?"
+---
 
-"What items do I have in my inventory?"
+## 🏃 Usage
 
-🏗️ Technical Retrospective (Dev Notes)
-Why we use asyncio.to_thread?
-Standard input() blocks the Python Event Loop. In a TaskGroup-based SDK like Gemini's, this causes heartbeat timeouts. We use a non-blocking input wrapper to keep the connection alive while waiting for user typing.
+Run the Gemini Host script. It will spin up the local MCP server and establish a secure link.
 
-Handshake Logic
-We utilize a manual while loop to process function_call parts. This ensures maximum stability and clear visibility into when Gemini is "thinking" vs. when the local "tool" is executing.
+```bash
+uv run inventory-server
 
-Cross-Platform Pathing
-The gemini_host.py uses pathlib to dynamically locate the .venv and server.py based on the project root, ensuring seamless operation for developers on different OS environments.
+```
 
-🤝 Contributors
-@weizitong (WSL System Architect)
+### Example Commands:
 
-TODO!!!
-@partner-name (MacOS Implementation)
+* **"我买了3瓶牛奶"**: AI maps "牛奶" to the stored **"Milk"** vector and updates quantity.
+* **"还有青椒吗？"**: AI performs a similarity search to find **"Green Pepper"**.
+* **"What items are low on stock?"**: Queries the database using `min_threshold`.
+
+---
+
+## 🏗️ Technical Retrospective
+
+### Semantic Mapping Layer
+
+Instead of fragile string matching, we use **Cosine Similarity** via `pgvector`. Every item name is converted into a **768-dimensional vector** using `text-embedding-004`. This allows for high-precision, cross-lingual entity resolution.
+
+### HNSW Indexing
+
+To ensure $O(\log n)$ search performance, we utilize **HNSW (Hierarchical Navigable Small World)** indices. This ensures the system remains fast even as your inventory grows.
+
+### Async Handshake Logic
+
+We utilize a manual `while` loop to process `function_call` parts. This ensures maximum stability and clear visibility into when Gemini is "thinking" vs. when the local "tool" is executing.
+
+---
+
+## 🤝 Contributors
+
+* **@weizitong**
+* **@partner-name**
+---

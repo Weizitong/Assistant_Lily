@@ -1,9 +1,17 @@
 import os
+import logging
 import psycopg2
 from psycopg2 import pool
 from contextlib import contextmanager
 
 from dotenv import load_dotenv
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 # Load .env file
 load_dotenv()
@@ -35,9 +43,9 @@ class DatabaseConnectionPool:
                     port=os.getenv("DB_PORT", "5432")
                 )
                 if cls._pool:
-                    print("✅ Connection pool created successfully!")
+                    logger.info("Connection pool created successfully!")
             except Exception as e:
-                print(f"❌ Error creating connection pool: {e}")
+                logger.error(f"Error creating connection pool: {e}", exc_info=True)
                 cls._pool = None
                 raise
     
@@ -62,7 +70,7 @@ class DatabaseConnectionPool:
             if conn:
                 conn.rollback()
 
-            print(f"⚠️ Transaction rolled back due to error: {e}")
+            logger.warning(f"Transaction rolled back due to error: {e}", exc_info=True)
             raise
         finally:
             if conn:
@@ -73,4 +81,4 @@ class DatabaseConnectionPool:
         """Close all connections in the pool."""
         if cls._pool:
             cls._pool.closeall()
-            print("✅ All connections in the pool have been closed.")
+            logger.info("All connections in the pool have been closed.")
